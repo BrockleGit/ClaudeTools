@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fabrication Order — Mech Prompt Generator</title>
+<meta name="theme-color" content="#0C1B2A">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#DCE9F5;
+    --dim:#7A93AC;
+    --line:#2B4A66;
+    --paper:#0C1B2A;
+    --panel:#102438;
+    --accent:#F5A623;
+    --cyan:#5FD3E8;
+    --rare:#E86FBF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:'IBM Plex Mono',monospace;
+    background:var(--paper);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:48px 48px;
+    color:var(--ink);
+    min-height:100vh;
+    padding:24px 12px 64px;
+    overflow-x:hidden;
+  }
+  .layout{max-width:680px;margin:0 auto}
+  .sheet{width:100%}
+  @media (min-width:1024px){
+    .layout{
+      max-width:1060px;
+      display:grid;
+      grid-template-columns:minmax(0,680px) minmax(0,340px);
+      gap:24px;
+      justify-content:center;
+    }
+    .layout:not(.panel-open){grid-template-columns:minmax(0,680px)}
+  }
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:12px;
+    margin-bottom:20px;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  h1{
+    font-family:'Chakra Petch',sans-serif;
+    font-weight:700;
+    font-size:clamp(19px,5vw,28px);
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    line-height:1.15;
+  }
+  h1 span{color:var(--cyan)}
+  .form-no{font-size:10px;color:var(--dim);letter-spacing:.08em}
+
+  /* Designation */
+  .designation{
+    border:1px solid var(--line);
+    background:var(--panel);
+    padding:14px 16px 16px;
+  }
+  .desig-tag{font-size:9px;letter-spacing:.2em;color:var(--dim);margin-bottom:6px}
+  .desig-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  #callsign{
+    font-family:'Chakra Petch',sans-serif;
+    font-weight:700;
+    font-size:clamp(22px,6vw,34px);
+    letter-spacing:.04em;
+    color:var(--accent);
+    text-transform:uppercase;
+    overflow-wrap:anywhere;
+  }
+  #serial{font-size:11px;color:var(--cyan);letter-spacing:.12em;margin-top:4px;overflow-wrap:anywhere}
+
+  /* Icon buttons */
+  .icon-btn{
+    background:transparent;
+    border:none;
+    color:var(--dim);
+    font-size:16px;
+    line-height:1;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:color .15s ease, border-color .15s ease;
+    flex:0 0 auto;
+  }
+  .icon-btn:hover{color:var(--accent)}
+  .icon-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+  .icon-btn .glyph{display:inline-block}
+  .icon-btn.spun .glyph{animation:spin .35s ease}
+  @keyframes spin{from{transform:rotate(0)}to{transform:rotate(180deg)}}
+  .desig-reroll{border:1px solid var(--line);width:44px;height:44px;min-width:44px}
+  .desig-reroll:hover{border-color:var(--accent)}
+
+  /* Spec rows */
+  .specs{border:1px solid var(--line);border-top:none;background:var(--panel)}
+  .row{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .row-text{flex:1 1 auto;min-width:0;padding:10px 14px 12px}
+  .row .label{
+    font-size:9px;letter-spacing:.18em;color:var(--dim);
+    text-transform:uppercase;margin-bottom:3px;
+  }
+  .row .key-hint{color:var(--line);margin-right:6px}
+  .row .value{font-size:14px;font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+  .badge{
+    display:inline-block;
+    font-size:8px;
+    font-weight:600;
+    letter-spacing:.15em;
+    padding:2px 5px 1px;
+    margin-left:8px;
+    vertical-align:2px;
+    border:1px solid currentColor;
+  }
+  .badge.u{color:var(--cyan)}
+  .badge.r{color:var(--rare)}
+  .row .icon-btn{border-left:1px solid var(--line);width:48px;min-width:48px;align-self:stretch}
+  .row .lock-btn.locked{color:var(--accent)}
+  .row.is-locked{background:rgba(245,166,35,.05)}
+  .row.is-locked .value{color:var(--accent)}
+  .row .reroll[disabled]{opacity:.25;cursor:not-allowed}
+  .row .reroll[disabled]:hover{color:var(--dim)}
+  @media (min-width:640px){
+    .row-text{
+      display:grid;
+      grid-template-columns:170px 1fr;
+      align-items:center;
+      gap:0 16px;
+      padding:12px 16px;
+    }
+    .row .label{margin-bottom:0}
+  }
+
+  /* Controls */
+  .controls{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+  .controls button{
+    font-family:'Chakra Petch',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+    border:none;
+    min-height:48px;
+    transition:transform .08s ease, background .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .controls button:active{transform:translateY(1px)}
+  .controls button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+  #generate{
+    background:var(--accent);
+    color:#1A1206;
+    flex:1 1 100%;
+    padding:14px 24px;
+    clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  }
+  #generate:hover{background:#FFBE4A}
+  #copy, #togglePanel{
+    background:transparent;color:var(--cyan);
+    border:1px solid var(--line);padding:12px 16px;flex:1 1 auto;
+  }
+  #copy:hover, #togglePanel:hover{border-color:var(--cyan)}
+  #copy.done{color:var(--accent);border-color:var(--accent)}
+  #togglePanel[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
+  @media (min-width:640px){
+    #generate{flex:1 1 auto;min-width:180px}
+    #copy, #togglePanel{flex:0 1 auto}
+  }
+
+  /* Mode toggles */
+  .toggles{
+    display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;
+  }
+  .toggles label{
+    display:flex;align-items:center;gap:7px;
+    border:1px solid var(--line);
+    padding:9px 12px;
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--dim);
+    cursor:pointer;
+    user-select:none;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .toggles label:hover{border-color:var(--cyan)}
+  .toggles label:has(input:checked){color:var(--accent);border-color:var(--accent)}
+  .toggles label:has(input:focus-visible){outline:2px solid var(--cyan);outline-offset:2px}
+  .toggles input{
+    appearance:none;-webkit-appearance:none;
+    width:10px;height:10px;
+    border:1px solid currentColor;
+    display:inline-block;
+    position:relative;
+    cursor:pointer;
+  }
+  .toggles input:checked{background:currentColor}
+
+  .footnote{
+    margin-top:14px;font-size:10px;color:var(--dim);
+    letter-spacing:.05em;line-height:1.6;
+  }
+  .footnote .kbd{
+    border:1px solid var(--line);
+    padding:0 4px;
+    font-size:9px;
+    color:var(--cyan);
+  }
+
+  /* Reference panel */
+  .ref{
+    display:none;border:1px solid var(--line);background:var(--panel);
+    margin-top:20px;flex-direction:column;max-height:70vh;
+  }
+  .layout.panel-open .ref{display:flex}
+  @media (min-width:1024px){
+    .ref{margin-top:0;position:sticky;top:24px;max-height:calc(100vh - 48px)}
+  }
+  .ref-head{
+    padding:12px 16px;border-bottom:1px solid var(--line);
+    font-family:'Chakra Petch',sans-serif;font-weight:600;
+    font-size:11px;letter-spacing:.15em;text-transform:uppercase;
+    color:var(--cyan);flex:0 0 auto;
+  }
+  .ref-sub{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:9px;letter-spacing:.06em;color:var(--dim);
+    text-transform:none;font-weight:400;margin-top:4px;
+  }
+  .ref-body{
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:4px 16px 24px;
+    scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+  }
+  .ref-cat{margin-top:16px}
+  .ref-cat .cat-name{
+    font-size:10px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--accent);border-bottom:1px solid var(--line);
+    padding-bottom:4px;margin-bottom:6px;
+  }
+  .ref-cat ul{list-style:none}
+  .ref-cat li{
+    display:flex;align-items:center;gap:8px;
+    font-size:11.5px;color:var(--dim);
+    padding:2px 0 2px 12px;position:relative;line-height:1.4;
+  }
+  .ref-cat li::before{content:"\25B8";position:absolute;left:0;font-size:8px;top:7px}
+  .ref-cat li .opt{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+  .ref-cat li.active{color:var(--ink)}
+  .ref-cat li.active::before{color:var(--accent)}
+  .tag-btn{
+    background:transparent;border:1px solid var(--line);
+    color:var(--dim);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:8px;font-weight:600;letter-spacing:.12em;
+    min-width:34px;padding:3px 4px 2px;
+    cursor:pointer;flex:0 0 auto;
+    transition:color .15s ease, border-color .15s ease, opacity .15s ease;
+  }
+  .tag-btn.u{color:var(--cyan);border-color:var(--cyan)}
+  .tag-btn.r{color:var(--rare);border-color:var(--rare)}
+  .tag-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .layout.rarity-off .tag-btn{opacity:.3}
+  .layout.rarity-off .badge{display:none}
+
+  /* Animation */
+  @keyframes stamp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .rolling .value, .rolling #callsign, .rolling #serial{animation:stamp .25s ease both}
+  .rolling .row.is-locked .value{animation:none}
+  @media (prefers-reduced-motion:reduce){
+    .rolling .value,.rolling #callsign,.rolling #serial{animation:none}
+    .icon-btn.spun .glyph{animation:none}
+    .controls button{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="layout" id="layout">
+  <div class="sheet">
+    <header>
+      <h1>Fabrication Order <span>//</span> Draw This</h1>
+      <div class="form-no">FORM 77-K &middot; MECH DESIGN PROMPT</div>
+    </header>
+
+    <div class="designation">
+      <div class="desig-tag">UNIT DESIGNATION</div>
+      <div class="desig-main">
+        <div style="min-width:0">
+          <div id="callsign">&mdash;</div>
+          <div id="serial">PRESS GENERATE TO ISSUE ORDER</div>
+        </div>
+        <button class="icon-btn desig-reroll" id="rerollName" title="Reroll designation" aria-label="Reroll designation"><span class="glyph">&#x21bb;</span></button>
+      </div>
+    </div>
+
+    <div class="specs" id="specs"></div>
+
+    <div class="controls">
+      <button id="generate">Generate</button>
+      <button id="copy">Copy to clipboard</button>
+      <button id="togglePanel" aria-expanded="false" aria-controls="refPanel">All options &#x25B8;</button>
+    </div>
+
+    <div class="toggles">
+      <label title="Roll only the 5 core aspects for warmup sketches"><input type="checkbox" id="tQuick"> Quick sketch</label>
+      <label title="Avoid nonsense combos like solar sails in a deep sea trench"><input type="checkbox" id="tCoherence" checked> Coherence</label>
+      <label title="Weight rolls by rarity tags. Off = pure uniform random"><input type="checkbox" id="tRarity" checked> Rarity weighting</label>
+    </div>
+
+    <p class="footnote" id="odds"></p>
+    <p class="footnote">
+      <span class="kbd">G</span> generate &middot;
+      <span class="kbd">C</span> copy &middot;
+      <span class="kbd">O</span> options panel &middot;
+      <span class="kbd">1</span>&ndash;<span class="kbd">9</span> <span class="kbd">0</span> <span class="kbd">-</span> <span class="kbd">=</span> reroll row
+    </p>
+  </div>
+
+  <aside class="ref" id="refPanel" aria-label="All rollable options">
+    <div class="ref-head">
+      Rollable options &middot; reference
+      <div class="ref-sub">Tap a tag to change rarity: blank = common, UNC = uncommon, RARE = rare. Edits apply to future rolls (this session).</div>
+    </div>
+    <div class="ref-body" id="refBody"></div>
+  </aside>
+</div>
+
+<script>
+const DATA = {
+  "Chassis type": [
+    "battle mecha","ship (atmospheric)","ship (deep space)","combat drone","utility robot","exosuit / powered armor",
+    "walker tank","hover gunship","service android","construction frame","submersible mech","mining rig",
+    "courier drone","artillery platform","racing frame","spider crawler","train-mounted engine","modular multibot",
+    "amphibious lander","siege engine","escort frigate","agricultural harvester","salvage tug","boarding pod",
+    "orbital elevator climber","wheeled scout buggy"
+  ],
+  "Locomotion": [
+    "bipedal (digitigrade)","bipedal (plantigrade)","quadruped","hexapod legs","octopod / spider legs","reverse-jointed legs",
+    "tank treads","dual treads + arms","wheels (rugged)","wheels (mono-wheel)","hover thrusters","jet / VTOL",
+    "rocket boosters","magnetic rail glide","serpentine crawl","tracked base with torso","grappling / brachiating",
+    "helicopter rotors","insect wings","ion drive","sail / solar wind","ball-rolling core","piston hoppers",
+    "amphibious paddles","screw-drive pontoons","tentacle propulsion"
+  ],
+  "Primary purpose": [
+    "frontline battle","reconnaissance","cargo transport","personnel transport","search & rescue","mining / excavation",
+    "construction","agriculture","medical / field surgeon","riot control","exploration (deep sea)","exploration (space)",
+    "demolition","firefighting","escort / bodyguard","stealth infiltration","anti-air defense","artillery support",
+    "communications relay","science / sampling","racing / sport","ceremonial guard","terraforming","waste reclamation",
+    "law enforcement","smuggling","hunting megafauna","archival / librarian duty","entertainment / performance","training dummy"
+  ],
+  "Scale": [
+    "palm-sized","dog-sized","human-sized","2\u00D7 human height","4\u20135 m light frame","8\u201310 m standard mech",
+    "15 m heavy frame","25 m super-heavy","50 m colossal","city-block sized","mobile fortress (small town)","fits in a backpack, unfolds larger"
+  ],
+  "Silhouette": [
+    "hunched and ape-like","tall and lanky","top-heavy with tiny legs","low and wide","insectoid","avian / bird-like",
+    "crustacean-shelled","humanoid and knightly","blocky and brutalist","sleek and aerodynamic","asymmetric (one huge arm)",
+    "egg-shaped core with limbs","skeletal / exposed frame","turtle-like dome","centaur configuration","headless (sensors in chest)",
+    "long-necked like a crane","segmented like a caterpillar","spherical when closed","draconic","whale-like mass","mantis profile"
+  ],
+  "Condition / era": [
+    "factory-new prototype","standard military issue","battle-worn veteran","rusted relic reactivated","jury-rigged from scrap",
+    "lovingly restored antique","overgrown with plant life","half-melted but functional","retrofitted civilian model",
+    "cutting-edge black project","mass-produced and cheap","ancient alien artifact","decommissioned, now a home",
+    "ceremonial gold-plated","stolen and hastily repainted","frozen for centuries, thawing"
+  ],
+  "Power source": [
+    "fusion core","diesel engine","steam boiler","solar panels","nuclear reactor","biofuel digester","wound clockwork springs",
+    "tesla coils / wireless power","antimatter cell","hydrogen fuel cells","geothermal tap","living muscle tissue",
+    "crystal resonance","captured lightning","overclocked batteries","black-hole containment","hamster-wheel absurdity","tidal charge"
+  ],
+  "Armament / tools": [
+    "shoulder missile pods","oversized cannon arm","twin gatling guns","energy blade","riot shield + baton","grappling harpoon",
+    "flamethrower","drill arms","wrecking ball","chainsaw limb","sniper railgun","drone swarm bay","tow cables & winches",
+    "welding torches","crop sprayers","sonic emitter","net launcher","claw manipulators","surgical instrument array",
+    "mortar back-rack","tesla arc projector","buzz-saw shield","mine layer","completely unarmed","hidden pop-out weapons",
+    "kinetic hammer","ice/cryo projector","smoke & flare dispensers"
+  ],
+  "Distinctive feature": [
+    "one huge cyclops eye","dozens of tiny sensor eyes","tattered cloth cape","banners and pennants","exposed glowing core",
+    "cockpit is a glass dome","pilot rides on top, exposed","animal skull motif","kabuki-mask faceplate","chimney stacks",
+    "extra folded limbs","trophy kills welded on","nose art / painted mascot","prayer beads and charms","antenna forest",
+    "cracked and patched canopy","umbilical cables trailing","a smaller robot companion docked on it","searchlight array",
+    "loudspeaker horns","mismatched replacement limb","barnacles / coral growth","ivy and moss","rear banner-sail",
+    "landing gear like bird talons","oversized backpack module","chained restraints (barely holding)","weeping coolant stains",
+    "graffiti from previous crews","medals and rank insignia","a potted plant on the dash","glowing tattoos etched in armor"
+  ],
+  "Design language": [
+    "WWII surplus industrial","sleek corporate minimal","ornate baroque filigree","shinto shrine motifs","brutalist concrete-and-steel",
+    "art deco chrome","retro 1950s atomic age","insect-mimicry bio-design","medieval plate armor","soviet heavy industry",
+    "high-tech ceramic white","junkyard punk","deep-sea bioluminescent","desert nomad wraps and tarps","samurai lamellar",
+    "tribal carved wood accents","gothic cathedral spires","stealth faceted geometry","toy-like rounded and friendly","arctic expedition gear"
+  ],
+  "Color & material": [
+    "olive drab with worn decals","white ceramic with red accents","bare gunmetal and rust","hazard yellow with black chevrons",
+    "navy blue with brass fittings","matte black stealth coating","desert tan, sand-blasted","arctic white camo",
+    "cherry red racing livery","copper patina green","iridescent beetle shell","mismatched salvage panels",
+    "gold leaf over lacquered black","concrete gray with orange trim","transparent panels showing guts","chalk-white bone finish",
+    "deep purple with silver inlay","camouflage that half works","factory primer gray, unpainted","sun-bleached teal"
+  ],
+  "Environment / scene": [
+    "foggy battlefield trench","neon city street at night","desert canyon patrol","dockside loading cranes","jungle canopy clearing",
+    "arctic research station","orbital drydock","abandoned factory floor","flooded city ruins","volcanic mining site",
+    "grain fields at dusk","underground tunnel network","mountain pass blizzard","scrapyard graveyard of mechs","parade ground ceremony",
+    "deep sea trench","moon crater base","rooftop standoff","riverside repair barge","overgrown highway","hangar, pre-launch",
+    "swamp on stilts","cliffside monastery","train yard at dawn"
+  ]
+};
+
+/* ---------- Rarity tags ----------
+   "u" = uncommon, "r" = rare, unlisted = common.
+   Weights: common 12, uncommon 4, rare 1.
+   Editable at runtime via the reference panel. */
+const RARITY = {
+  "Chassis type": {"train-mounted engine":"r","orbital elevator climber":"r","siege engine":"r",
+    "boarding pod":"u","escort frigate":"u","modular multibot":"u","racing frame":"u","submersible mech":"u"},
+  "Locomotion": {"sail / solar wind":"r","ball-rolling core":"r","tentacle propulsion":"r","screw-drive pontoons":"r",
+    "serpentine crawl":"u","grappling / brachiating":"u","insect wings":"u","piston hoppers":"u","magnetic rail glide":"u","wheels (mono-wheel)":"u"},
+  "Primary purpose": {"hunting megafauna":"r","archival / librarian duty":"r","training dummy":"r","ceremonial guard":"r",
+    "smuggling":"u","entertainment / performance":"u","terraforming":"u","racing / sport":"u","waste reclamation":"u"},
+  "Scale": {"palm-sized":"r","50 m colossal":"r","city-block sized":"r","mobile fortress (small town)":"r","fits in a backpack, unfolds larger":"r",
+    "dog-sized":"u","25 m super-heavy":"u"},
+  "Silhouette": {"whale-like mass":"r","spherical when closed":"r","draconic":"r",
+    "centaur configuration":"u","long-necked like a crane":"u","segmented like a caterpillar":"u","headless (sensors in chest)":"u","egg-shaped core with limbs":"u"},
+  "Condition / era": {"ancient alien artifact":"r","frozen for centuries, thawing":"r",
+    "ceremonial gold-plated":"u","decommissioned, now a home":"u","overgrown with plant life":"u","half-melted but functional":"u"},
+  "Power source": {"black-hole containment":"r","hamster-wheel absurdity":"r","antimatter cell":"r","living muscle tissue":"r",
+    "captured lightning":"u","crystal resonance":"u","wound clockwork springs":"u","tesla coils / wireless power":"u"},
+  "Armament / tools": {"completely unarmed":"r","surgical instrument array":"r",
+    "wrecking ball":"u","chainsaw limb":"u","net launcher":"u","crop sprayers":"u","mine layer":"u","buzz-saw shield":"u"},
+  "Distinctive feature": {"a potted plant on the dash":"r","chained restraints (barely holding)":"r","trophy kills welded on":"r","a smaller robot companion docked on it":"r",
+    "kabuki-mask faceplate":"u","prayer beads and charms":"u","barnacles / coral growth":"u","graffiti from previous crews":"u","weeping coolant stains":"u","glowing tattoos etched in armor":"u"},
+  "Design language": {"gothic cathedral spires":"r","tribal carved wood accents":"r",
+    "ornate baroque filigree":"u","shinto shrine motifs":"u","deep-sea bioluminescent":"u","samurai lamellar":"u","art deco chrome":"u"},
+  "Color & material": {"transparent panels showing guts":"r","gold leaf over lacquered black":"r",
+    "iridescent beetle shell":"u","deep purple with silver inlay":"u","chalk-white bone finish":"u","copper patina green":"u"},
+  "Environment / scene": {"cliffside monastery":"r","parade ground ceremony":"r",
+    "deep sea trench":"u","moon crater base":"u","swamp on stilts":"u","scrapyard graveyard of mechs":"u"}
+};
+const RARITY_WEIGHT = { "": 12, "u": 4, "r": 1 };
+const RARITY_ORDER = ["", "u", "r"];
+const RARITY_LABEL = { "": "\u2014", "u": "UNC", "r": "RARE" };
+
+/* ---------- Coherence rules ----------
+   If an option from side A rolls together with an option from side B,
+   side B is rerolled (or side A if B is locked). */
+const RULES = [
+  { a:["Environment / scene", ["deep sea trench","flooded city ruins","swamp on stilts"]],
+    b:["Power source", ["solar panels","captured lightning"]] },
+  { a:["Environment / scene", ["deep sea trench","flooded city ruins","swamp on stilts"]],
+    b:["Locomotion", ["jet / VTOL","helicopter rotors","insect wings","rocket boosters","sail / solar wind","wheels (rugged)","wheels (mono-wheel)"]] },
+  { a:["Environment / scene", ["orbital drydock","moon crater base"]],
+    b:["Locomotion", ["helicopter rotors","insect wings","amphibious paddles","screw-drive pontoons","sail / solar wind"]] },
+  { a:["Environment / scene", ["orbital drydock","moon crater base"]],
+    b:["Power source", ["steam boiler","biofuel digester","tidal charge","geothermal tap"]] },
+  { a:["Environment / scene", ["underground tunnel network"]],
+    b:["Locomotion", ["sail / solar wind","insect wings","helicopter rotors","ion drive"]] },
+  { a:["Chassis type", ["ship (deep space)"]],
+    b:["Environment / scene", ["deep sea trench","flooded city ruins","swamp on stilts","jungle canopy clearing","underground tunnel network"]] },
+  { a:["Chassis type", ["submersible mech"]],
+    b:["Environment / scene", ["orbital drydock","moon crater base","desert canyon patrol","mountain pass blizzard","grain fields at dusk"]] },
+  { a:["Scale", ["palm-sized","dog-sized","fits in a backpack, unfolds larger"]],
+    b:["Primary purpose", ["personnel transport","cargo transport","terraforming"]] },
+  { a:["Scale", ["palm-sized"]],
+    b:["Armament / tools", ["wrecking ball","oversized cannon arm","kinetic hammer","mortar back-rack"]] },
+  { a:["Primary purpose", ["stealth infiltration"]],
+    b:["Distinctive feature", ["loudspeaker horns","banners and pennants","searchlight array","chimney stacks"]] },
+  { a:["Primary purpose", ["stealth infiltration"]],
+    b:["Color & material", ["cherry red racing livery","hazard yellow with black chevrons","gold leaf over lacquered black"]] },
+  { a:["Environment / scene", ["arctic research station","mountain pass blizzard"]],
+    b:["Power source", ["solar panels"]] },
+  { a:["Condition / era", ["factory-new prototype","cutting-edge black project"]],
+    b:["Distinctive feature", ["barnacles / coral growth","ivy and moss","weeping coolant stains","graffiti from previous crews"]] }
+];
+
+const CORE_KEYS = ["Chassis type","Locomotion","Primary purpose","Scale","Silhouette"];
+const ROW_KEYS_HINT = "1234567890-=";
+
+const PREFIXES = ["MK","XR","VK","AS","TN","GR","KD","RZ","HL","OB","UM","FT","QN","SV","WYV","DZ"];
+const CODE_A = ["IRON","ASH","STORM","DUNE","EMBER","FROST","HOLLOW","BRASS","GRIM","PALE","RUST","THORN","VELVET","STONE","LOUD","QUIET","SALT","CINDER","MIRROR","WOLF","CRANE","OX","MOTH","TIDE","GRAVEL","NORTH","STRAY","JUNK","HALO","PIKE"];
+const CODE_B = ["VALE","FANG","WARDEN","RUNNER","MANTLE","HOWL","CROWN","JACKET","PILGRIM","ANVIL","LANTERN","VULTURE","HYMN","PLOW","SPIRE","DRIFTER","GAMBIT","MARROW","SIGNAL","BASTION","HERON","CHISEL","VESPER","RIDGE","ORACLE","MULE","SABLE","QUARRY","TEMPEST","CALLER"];
+
+const keys = Object.keys(DATA);
+const seen = new Set();
+const locks = new Set();
+let current = null;
+let rowRefs = [];
+
+const settings = {
+  quick: false,
+  coherence: true,
+  rarity: true
+};
+
+function rarityOf(key, opt){
+  return (RARITY[key] && RARITY[key][opt]) || "";
+}
+function setRarity(key, opt, tag){
+  if(!RARITY[key]) RARITY[key] = {};
+  if(tag === "") delete RARITY[key][opt];
+  else RARITY[key][opt] = tag;
+}
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function pickWeighted(key){
+  const arr = DATA[key];
+  if(!settings.rarity) return pick(arr);
+  let total = 0;
+  const w = arr.map(opt => { const x = RARITY_WEIGHT[rarityOf(key, opt)]; total += x; return x; });
+  let r = Math.random() * total;
+  for(let i = 0; i < arr.length; i++){
+    r -= w[i];
+    if(r < 0) return arr[i];
+  }
+  return arr[arr.length-1];
+}
+
+function pickDifferent(key, not){
+  const arr = DATA[key];
+  if(arr.length < 2) return arr[0];
+  let v;
+  do { v = pickWeighted(key); } while(v === not);
+  return v;
+}
+
+function visibleKeys(){
+  return settings.quick ? CORE_KEYS : keys;
+}
+
+function hashOf(result){ return keys.map(k => result[k]).join("|"); }
+
+function makeSerial(){
+  return pick(PREFIXES) + "-" + (Math.floor(Math.random()*98)+2) + String.fromCharCode(65+Math.floor(Math.random()*26));
+}
+
+function applyCoherence(result){
+  if(!settings.coherence) return;
+  for(let pass = 0; pass < 8; pass++){
+    let changed = false;
+    for(const rule of RULES){
+      const [aKey, aOpts] = rule.a;
+      const [bKey, bOpts] = rule.b;
+      if(aOpts.includes(result[aKey]) && bOpts.includes(result[bKey])){
+        let target = null;
+        if(!locks.has(bKey)) target = bKey;
+        else if(!locks.has(aKey)) target = aKey;
+        if(target){
+          result[target] = pickDifferent(target, result[target]);
+          changed = true;
+        }
+      }
+    }
+    if(!changed) break;
+  }
+}
+
+function roll(){
+  let result = null;
+  for(let tries = 0; tries < 100; tries++){
+    const candidate = {};
+    keys.forEach(k => {
+      candidate[k] = (locks.has(k) && current) ? current.result[k] : pickWeighted(k);
+    });
+    applyCoherence(candidate);
+    result = candidate;
+    const h = hashOf(candidate);
+    if(!seen.has(h)){ seen.add(h); break; }
+  }
+  return {
+    result,
+    callsign: pick(CODE_A) + pick(CODE_B),
+    serial: makeSerial()
+  };
+}
+
+function renderDesignation(){
+  document.getElementById("callsign").textContent = "\u201C" + current.callsign + "\u201D";
+  document.getElementById("serial").textContent = "SERIAL " + current.serial + " \u00B7 ISSUED " + new Date().toLocaleDateString();
+}
+
+function valueHTML(key){
+  const opt = current.result[key];
+  const span = document.createElement("span");
+  span.textContent = opt;
+  const tag = rarityOf(key, opt);
+  if(tag && settings.rarity){
+    const b = document.createElement("span");
+    b.className = "badge " + tag;
+    b.textContent = RARITY_LABEL[tag];
+    span.appendChild(b);
+  }
+  return span;
+}
+
+function renderRows(){
+  const specs = document.getElementById("specs");
+  specs.innerHTML = "";
+  rowRefs = [];
+  visibleKeys().forEach((k, i) => {
+    const row = document.createElement("div");
+    row.className = "row" + (locks.has(k) ? " is-locked" : "");
+
+    const text = document.createElement("div");
+    text.className = "row-text";
+    const label = document.createElement("div");
+    label.className = "label";
+    const hint = document.createElement("span");
+    hint.className = "key-hint";
+    hint.textContent = i < ROW_KEYS_HINT.length ? "[" + ROW_KEYS_HINT[i] + "]" : "";
+    label.append(hint, document.createTextNode(k));
+    const value = document.createElement("div");
+    value.className = "value";
+    value.appendChild(valueHTML(k));
+    value.style.animationDelay = (i * 30) + "ms";
+    text.append(label, value);
+
+    const lockBtn = document.createElement("button");
+    lockBtn.className = "icon-btn lock-btn" + (locks.has(k) ? " locked" : "");
+    lockBtn.innerHTML = '<span class="glyph">' + (locks.has(k) ? "\u{1F512}" : "\u{1F513}") + "</span>";
+    lockBtn.title = (locks.has(k) ? "Unlock " : "Lock ") + k.toLowerCase();
+    lockBtn.setAttribute("aria-label", lockBtn.title);
+    lockBtn.setAttribute("aria-pressed", locks.has(k) ? "true" : "false");
+    lockBtn.addEventListener("click", () => toggleLock(k));
+
+    const rerollBtn = document.createElement("button");
+    rerollBtn.className = "icon-btn reroll";
+    rerollBtn.innerHTML = '<span class="glyph">&#x21bb;</span>';
+    rerollBtn.title = "Reroll " + k.toLowerCase();
+    rerollBtn.setAttribute("aria-label", rerollBtn.title);
+    rerollBtn.disabled = locks.has(k);
+    rerollBtn.addEventListener("click", () => rerollOne(k));
+
+    row.append(text, lockBtn, rerollBtn);
+    specs.appendChild(row);
+    rowRefs.push({ key: k, valueEl: value, rerollBtn });
+  });
+}
+
+function replay(el, cls){
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+function toggleLock(k){
+  if(locks.has(k)) locks.delete(k); else locks.add(k);
+  renderRows();
+}
+
+function rerollOne(k){
+  if(locks.has(k)) return;
+  current.result[k] = pickDifferent(k, current.result[k]);
+  seen.add(hashOf(current.result));
+  const ref = rowRefs.find(r => r.key === k);
+  if(ref){
+    ref.valueEl.innerHTML = "";
+    ref.valueEl.appendChild(valueHTML(k));
+    ref.valueEl.style.animationDelay = "0ms";
+    ref.valueEl.style.animation = "none";
+    void ref.valueEl.offsetWidth;
+    ref.valueEl.style.animation = "";
+    replay(ref.rerollBtn, "spun");
+  }
+  updatePanelHighlights();
+}
+
+function rerollName(){
+  current.callsign = pick(CODE_A) + pick(CODE_B);
+  current.serial = makeSerial();
+  renderDesignation();
+  replay(document.getElementById("rerollName"), "spun");
+}
+
+function render(){
+  current = roll();
+  renderDesignation();
+  renderRows();
+  replay(document.querySelector(".sheet"), "rolling");
+  updatePanelHighlights();
+}
+
+/* ---------- Reference panel ---------- */
+function buildPanel(){
+  const body = document.getElementById("refBody");
+  body.innerHTML = "";
+  keys.forEach(k => {
+    const cat = document.createElement("div");
+    cat.className = "ref-cat";
+    const name = document.createElement("div");
+    name.className = "cat-name";
+    name.textContent = k + " (" + DATA[k].length + ")";
+    const ul = document.createElement("ul");
+    DATA[k].forEach(opt => {
+      const li = document.createElement("li");
+      li.dataset.key = k;
+      li.dataset.opt = opt;
+      const span = document.createElement("span");
+      span.className = "opt";
+      span.textContent = opt;
+      const tagBtn = document.createElement("button");
+      tagBtn.className = "tag-btn";
+      const applyTag = () => {
+        const t = rarityOf(k, opt);
+        tagBtn.textContent = RARITY_LABEL[t];
+        tagBtn.className = "tag-btn " + t;
+        tagBtn.title = "Rarity: " + (t === "" ? "common" : t === "u" ? "uncommon" : "rare") + " \u2014 tap to change";
+        tagBtn.setAttribute("aria-label", tagBtn.title);
+      };
+      applyTag();
+      tagBtn.addEventListener("click", () => {
+        const cur = rarityOf(k, opt);
+        const next = RARITY_ORDER[(RARITY_ORDER.indexOf(cur) + 1) % RARITY_ORDER.length];
+        setRarity(k, opt, next);
+        applyTag();
+        // refresh badge on the sheet if this option is currently rolled
+        if(current && current.result[k] === opt){
+          const ref = rowRefs.find(r => r.key === k);
+          if(ref){ ref.valueEl.innerHTML = ""; ref.valueEl.appendChild(valueHTML(k)); }
+        }
+      });
+      li.append(span, tagBtn);
+      ul.appendChild(li);
+    });
+    cat.append(name, ul);
+    body.appendChild(cat);
+  });
+}
+
+function updatePanelHighlights(){
+  if(!current) return;
+  document.querySelectorAll("#refBody li").forEach(li => {
+    li.classList.toggle("active", current.result[li.dataset.key] === li.dataset.opt);
+  });
+}
+
+function togglePanel(){
+  const layout = document.getElementById("layout");
+  const btn = document.getElementById("togglePanel");
+  const open = layout.classList.toggle("panel-open");
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  btn.innerHTML = open ? "All options &#x25BE;" : "All options &#x25B8;";
+  if(open) updatePanelHighlights();
+}
+
+/* ---------- Copy ---------- */
+function copyText(){
+  if(!current) return;
+  const lines = [
+    current.callsign + " (" + current.serial + ")",
+    ...visibleKeys().map(k => k + ": " + current.result[k])
+  ];
+  const text = lines.join("\n");
+  const btn = document.getElementById("copy");
+  const done = () => {
+    btn.textContent = "Copied \u2713";
+    btn.classList.add("done");
+    setTimeout(() => { btn.textContent = "Copy to clipboard"; btn.classList.remove("done"); }, 1500);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, done){
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); done(); } catch(e){}
+  document.body.removeChild(ta);
+}
+
+/* ---------- Toggles ---------- */
+document.getElementById("tQuick").addEventListener("change", e => {
+  settings.quick = e.target.checked;
+  renderRows();
+  updateOdds();
+});
+document.getElementById("tCoherence").addEventListener("change", e => {
+  settings.coherence = e.target.checked;
+});
+document.getElementById("tRarity").addEventListener("change", e => {
+  settings.rarity = e.target.checked;
+  document.getElementById("layout").classList.toggle("rarity-off", !settings.rarity);
+  renderRows();
+});
+
+/* ---------- Keyboard shortcuts ---------- */
+document.addEventListener("keydown", e => {
+  if(e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target;
+  if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  const key = e.key.toLowerCase();
+  if(key === "g"){ e.preventDefault(); render(); return; }
+  if(key === "c"){ e.preventDefault(); copyText(); return; }
+  if(key === "o"){ e.preventDefault(); togglePanel(); return; }
+  const idx = ROW_KEYS_HINT.indexOf(e.key);
+  if(idx > -1 && idx < rowRefs.length){
+    e.preventDefault();
+    rerollOne(rowRefs[idx].key);
+  }
+});
+
+function updateOdds(){
+  const combos = visibleKeys().reduce((n,k) => n * DATA[k].length, 1);
+  document.getElementById("odds").textContent =
+    "\u25B8 " + combos.toExponential(1).replace("e+","\u00D710^") + " possible orders" +
+    (settings.quick ? " (quick sketch mode)" : "") + ". Duplicates are blocked this session.";
+}
+
+document.getElementById("generate").addEventListener("click", render);
+document.getElementById("copy").addEventListener("click", copyText);
+document.getElementById("togglePanel").addEventListener("click", togglePanel);
+document.getElementById("rerollName").addEventListener("click", rerollName);
+buildPanel();
+updateOdds();
+render();
+
+// Register service worker for offline use + PWA install (only when hosted)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
